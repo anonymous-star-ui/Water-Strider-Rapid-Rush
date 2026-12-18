@@ -1,0 +1,17 @@
+{
+  "name": "Water Strider: Rapid Rush",
+  "short_name": "Water Strider",
+  "description": "Retro 8-bit pixel-art surface arcade game.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b2447",
+  "theme_color": "#0b2447",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

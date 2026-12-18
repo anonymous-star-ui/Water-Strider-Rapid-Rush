@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WATER STRIDER: RAPID RUSH</title>
+  <style>
+    :root {
+      --bg-deep: #07172e;
+      --bg-mid: #0a1d3a;
+      --bg-light: #0d2b52;
+      --cyan: #22d3ee;
+      --cyan-glow: rgba(34, 211, 238, 0.45);
+      --gold: #ffd83d;
+      --gold-dark: #c99700;
+      --crimson: #ff3b5c;
+      --card-bg: rgba(7, 23, 46, 0.90);
+      --font-mono: 'Courier New', Courier, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-mid) 45%, var(--bg-light) 100%);
+      color: #f0f9ff;
+      font-family: var(--font-mono);
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      touch-action: none;
+    }
+
+    /* Compact Gameplay HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: max(8px, env(safe-area-inset-top)) 10px 6px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hud-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .hud-label {
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: #7dd3fc;
+      text-shadow: 1px 1px 0 #020813;
+      text-transform: uppercase;
+    }
+
+    .hud-value {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-shadow: 2px 2px 0 #020813;
+      line-height: 1.05;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #btnAudio {
+      pointer-events: auto;
+      background: rgba(7, 23, 46, 0.85);
+      border: 2px solid rgba(34, 211, 238, 0.55);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      padding: 4px 6px;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 #020813;
+      touch-action: manipulation;
+    }
+
+    #btnAudio:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 #020813;
+    }
+
+    #heartsRow {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .heart-icon {
+      width: 16px;
+      height: 15px;
+      display: inline-block;
+      filter: drop-shadow(1px 1px 0 #020813);
+    }
+
+    .meter-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: 1;
+      max-width: 170px;
+    }
+
+    .meter-tag {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--gold);
+      text-shadow: 1px 1px 0 #020813;
+      min-width: 24px;
+      text-align: right;
+    }
+
+    .meter-track {
+      flex: 1;
+      height: 9px;
+      background: rgba(2, 8, 19, 0.82);
+      border: 2px solid rgba(255, 255, 255, 0.88);
+      box-shadow: 2px 2px 0 #020813;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.06s linear;
+    }
+
+    #comboFill {
+      background: linear-gradient(90deg, #22d3ee, #ffd83d);
+    }
+
+    #boostFill {
+      background: linear-gradient(90deg, #ffd83d, #ff9900);
+      width: 100%;
+    }
+
+    #boostFill.cooldown {
+      background: linear-gradient(90deg, #ff3b5c, #fb7185);
+    }
+
+    /* Fullscreen Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(4, 14, 30, 0.62);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+      pointer-events: auto;
+    }
+
+    .overlay.hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--card-bg);
+      border: 3px solid var(--cyan);
+      box-shadow: 0 0 28px var(--cyan-glow), 6px 6px 0 #020813;
+      padding: 20px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .card.gameover-card {
+      border-color: var(--crimson);
+      box-shadow: 0 0 26px rgba(255, 59, 92, 0.45), 6px 6px 0 #020813;
+    }
+
+    .kicker {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      color: var(--cyan);
+      text-shadow: 1px 1px 0 #020813;
+      text-transform: uppercase;
+    }
+
+    .title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-shadow: 3px 3px 0 #020813;
+      line-height: 1.15;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.24em;
+      color: #ffffff;
+      text-shadow: 2px 2px 0 #020813;
+      text-transform: uppercase;
+    }
+
+    .rules {
+      width: 100%;
+      border-top: 2px solid rgba(34, 211, 238, 0.35);
+      border-bottom: 2px solid rgba(34, 211, 238, 0.35);
+      padding: 10px 4px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.65;
+      color: #e0f2fe;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .rules span.accent {
+      color: var(--gold);
+    }
+
+    .rules span.danger {
+      color: #ff6b81;
+    }
+
+    .stats-grid {
+      width: 100%;
+      border-top: 2px solid rgba(255, 255, 255, 0.22);
+      border-bottom: 2px solid rgba(255, 255, 255, 0.22);
+      padding: 10px 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stat-row .k {
+      color: #bae6fd;
+    }
+
+    .stat-row .v {
+      color: var(--gold);
+      font-weight: 900;
+    }
+
+    .stat-row .v.cyan {
+      color: var(--cyan);
+    }
+
+    .cta-btn {
+      width: 100%;
+      padding: 13px 20px;
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #031126;
+      background: linear-gradient(180deg, #5ce1e6 0%, #22d3ee 50%, #06b6d4 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 5px 0 #085a73, 0 0 18px rgba(34, 211, 238, 0.55);
+      cursor: pointer;
+      pointer-events: auto;
+      touch-action: manipulation;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
+    }
+
+    .cta-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .cta-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #085a73, 0 0 10px rgba(34, 211, 238, 0.45);
+    }
+
+    .cta-btn.gold {
+      background: linear-gradient(180deg, #ffe875 0%, #ffd83d 55%, #f59e0b 100%);
+      box-shadow: 0 5px 0 #92400e, 0 0 18px rgba(255, 216, 61, 0.55);
+    }
+
+    .cta-btn.gold:active {
+      box-shadow: 0 2px 0 #92400e, 0 0 10px rgba(255, 216, 61, 0.45);
+    }
+
+    #boostHint {
+      position: fixed;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 15;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: rgba(224, 242, 254, 0.72);
+      text-shadow: 1px 1px 0 #020813;
+      pointer-events: none;
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Main Pixel-Art Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Compact Top HUD -->
+  <header id="hud">
+    <div class="hud-row">
+      <div class="hud-block">
+        <span class="hud-label">SCORE</span>
+        <span id="hudScore" class="hud-value">00000</span>
+      </div>
+      <div class="hud-right">
+        <div class="hud-block" style="text-align:right;">
+          <span class="hud-label">TIME</span>
+          <span id="hudTime" class="hud-value" style="color:#ffffff;">0:00</span>
+        </div>
+        <button id="btnAudio" type="button" onclick="window.toggleAudio && window.toggleAudio()">SFX:ON</button>
+      </div>
+    </div>
+
+    <div class="hud-row">
+      <div id="heartsRow" aria-label="Hearts"></div>
+
+      <div class="meter-group">
+        <span id="comboTag" class="meter-tag">X1</span>
+        <div class="meter-track">
+          <div id="comboFill" class="meter-fill"></div>
+        </div>
+      </div>
+
+      <div class="meter-group">
+        <span class="meter-tag" style="color:#ffd83d; min-width:16px;">⚡</span>
+        <div class="meter-track">
+          <div id="boostFill" class="meter-fill"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="boostHint">DRAG TO STEER • PUSH UP / SPACE: ⚡ BOOST</div>
+
+  <!-- Title Overlay -->
+  <section id="titleOverlay" class="overlay">
+    <div class="card">
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <span class="kicker">RETRO SURFACE ARCADE</span>
+        <h1 class="title">WATER STRIDER</h1>
+        <span class="subtitle">RAPID RUSH</span>
+      </div>
+
+      <div class="rules">
+        <div>• <span class="accent">DRAG:</span> FREE-PLOT STEER</div>
+        <div>• <span class="accent">PUSH UP / SPACE:</span> ⚡ BOOST</div>
+        <div>• <span class="accent">NEAR-MISS:</span> X2 → X3 → Xn</div>
+        <div>• <span class="danger">3 HITS:</span> HUNTER CATCHES!</div>
+      </div>
+
+      <button id="btnPlay" type="button" class="cta-btn gold" onclick="window.startGame && window.startGame()">
+        PLAY
+      </button>
+    </div>
+  </section>
+
+  <!-- Game Over Overlay -->
+  <section id="gameOverOverlay" class="overlay hidden">
+    <div class="card gameover-card">
+      <h2 class="title" style="color:var(--crimson);">CAUGHT!</h2>
+
+      <div class="stats-grid">
+        <div class="stat-row"><span class="k">SCORE</span><span id="goScore" class="v">00000</span></div>
+        <div class="stat-row"><span class="k">BEST</span><span id="goBest" class="v cyan">00000</span></div>
+        <div class="stat-row"><span class="k">TIME</span><span id="goTime" class="v" style="color:#ffffff;">0:00</span></div>
+        <div class="stat-row"><span class="k">MAX DODGE</span><span id="goCombo" class="v">X1</span></div>
+      </div>
+
+      <button id="btnRestart" type="button" class="cta-btn" onclick="window.startGame && window.startGame()">
+        RESTART
+      </button>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. CANVAS & SAFE MOBILE-FIRST INITIALIZATION
+      // =========================================================================
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let viewW = 360;
+      let viewH = 640;
+      let dpr = 1;
+
+      function getSafeDimensions() {
+        try {
+          const w = window.innerWidth || document.documentElement.clientWidth || 360;
+          const h = window.innerHeight || document.documentElement.clientHeight || 640;
+          return {
+            w: Math.max(Math.round(w), 360),
+            h: Math.max(Math.round(h), 640)
+          };
+        } catch (_) {
+          return { w: 360, h: 640 };
+        }
+      }
+
+      function resizeCanvas() {
+        try {
+          const sz = getSafeDimensions();
+          viewW = sz.w;
+          viewH = sz.h;
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.floor(viewW * dpr);
+          canvas.height = Math.floor(viewH * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.imageSmoothingEnabled = false;
+        } catch (_) {}
+      }
+
+      // =========================================================================
+      // 2. RETRO WEB AUDIO SYNTH (ZERO EXTERNAL FILES)
+      // =========================================================================
+      const sfx = {
+        enabled: true,
+        ctx: null,
+        master: null,
+        bgmTimer: null,
+        bgmStep: 0,
+        bgmPlaying: false,
+        boostSoundActive: false,
+        lastLungeSfx: 0,
+        // Retro underwater chiptune pattern (MIDI notes, 0 = rest)
+        bassLine: [
+          45, 0, 45, 0, 48, 0, 50, 0,
+          43, 0, 43, 0, 45, 0, 47, 0,
+          41, 0, 41, 0, 43, 0, 45, 0,
+          40, 0, 40, 43, 45, 0, 40, 0
+        ],
+        leadArp: [
+          69, 72, 76, 72, 74, 72, 69, 0,
+          67, 71, 74, 71, 72, 71, 67, 0,
+          65, 69, 72, 69, 71, 69, 65, 0,
+          64, 67, 71, 76, 74, 72, 71, 0
+        ],
+        midiToFreq(m) {
+          return 440 * Math.pow(2, (m - 69) / 12);
+        },
+        init() {
+          try {
+            if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AC();
+              this.master = this.ctx.createGain();
+              this.master.gain.value = this.enabled ? 0.55 : 0;
+              this.master.connect(this.ctx.destination);
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+          } catch (_) {}
+        },
+        setMuted(muted) {
+          this.enabled = !muted;
+          if (this.master && this.ctx) {
+            try {
+              this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0, this.ctx.currentTime, 0.03);
+            } catch (_) {}
+          }
+          const b = document.getElementById('btnAudio');
+          if (b) b.textContent = this.enabled ? '🔊' : '🔇';
+        },
+        tone(freq, endFreq, dur, type = 'square', vol = 0.06, delay = 0) {
+          if (!this.enabled || !this.ctx || !this.master) return;
+          try {
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(Math.max(40, freq), now);
+            if (endFreq !== freq) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+            }
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+            osc.connect(gain);
+            gain.connect(this.master);
+            osc.start(now);
+            osc.stop(now + dur + 0.01);
+          } catch (_) {}
+        },
+        noiseBurst(dur = 0.14, freq = 900, vol = 0.07) {
+          if (!this.enabled || !this.ctx || !this.master) return;
+          try {
+            const bufSize = Math.floor(this.ctx.sampleRate * dur);
+            const buf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < bufSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+            }
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(freq, this.ctx.currentTime);
+            filter.frequency.exponentialRampToValueAtTime(freq * 2.2, this.ctx.currentTime + dur);
+            filter.Q.value = 1.4;
+            const gain = this.ctx.createGain();
+            gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(this.master);
+            src.start();
+            src.stop(this.ctx.currentTime + dur + 0.01);
+          } catch (_) {}
+        },
+        startBgm() {
+          this.bgmPlaying = true;
+          this.bgmStep = 0;
+          if (this.bgmTimer) clearTimeout(this.bgmTimer);
+          const tick = () => {
+            if (!this.bgmPlaying || state.mode !== 'playing') {
+              this.bgmPlaying = false;
+              return;
+            }
+            const tense = state.hearts === 1 || state.combo >= 4;
+            const stepMs = tense ? 112 : (state.boosting ? 118 : 138);
+            const idx = this.bgmStep % this.bassLine.length;
+            const bassNote = this.bassLine[idx];
+            const arpNote = this.leadArp[idx];
+
+            if (this.enabled && this.ctx && this.ctx.state === 'running') {
+              if (bassNote > 0) {
+                const shift = tense ? 1 : 0;
+                const bf = this.midiToFreq(bassNote + shift);
+                this.tone(bf, bf * 0.98, (stepMs / 1000) * 1.45, 'triangle', 0.14);
+              }
+              if (arpNote > 0) {
+                const shift = tense ? 1 : 0;
+                const af = this.midiToFreq(arpNote + shift);
+                this.tone(af, af, (stepMs / 1000) * 0.85, 'square', tense ? 0.048 : 0.036);
+              }
+            }
+            this.bgmStep++;
+            this.bgmTimer = setTimeout(tick, stepMs);
+          };
+          tick();
+        },
+        stopBgm() {
+          this.bgmPlaying = false;
+          if (this.bgmTimer) {
+            clearTimeout(this.bgmTimer);
+            this.bgmTimer = null;
+          }
+        },
+        startBlip() {
+          this.tone(523.25, 659.25, 0.08, 'square', 0.07, 0);
+          this.tone(783.99, 1046.5, 0.14, 'square', 0.07, 0.075);
+        },
+        boost() {
+          this.noiseBurst(0.18, 650, 0.09);
+          this.tone(240, 620, 0.16, 'sawtooth', 0.045);
+        },
+        lunge() {
+          const now = Date.now();
+          if (now - this.lastLungeSfx < 900) return;
+          this.lastLungeSfx = now;
+          this.tone(135, 78, 0.24, 'sawtooth', 0.065);
+        },
+        dodge(combo) {
+          const base = 392 + Math.min(combo, 12) * 58;
+          this.tone(base, base * 1.25, 0.09, 'square', 0.055, 0);
+          this.tone(base * 1.5, base * 1.65, 0.11, 'triangle', 0.05, 0.045);
+        },
+        hit() {
+          this.noiseBurst(0.16, 260, 0.12);
+          this.tone(190, 58, 0.26, 'sawtooth', 0.095);
+        },
+        gameOver() {
+          this.stopBgm();
+          const notes = [392, 349.23, 311.13, 261.63];
+          notes.forEach((n, i) => {
+            this.tone(n, n * 0.94, 0.17, 'square', 0.065, i * 0.13);
+          });
+        }
+      };
+
+      window.toggleAudio = () => {
+        sfx.init();
+        sfx.setMuted(sfx.enabled);
+      };
+
+      window.toggleAudio = () => {
+        sfx.enabled = !sfx.enabled;
+        const b = document.getElementById('btnAudio');
+        if (b) b.textContent = sfx.enabled ? 'SFX:ON' : 'SFX:OFF';
+      };
+
+      // =========================================================================
+      // 3. FINER-RESOLUTION PIXEL SPRITE MATRICES
+      // =========================================================================
+      const PALETTE = {
+        '.': null,
+        'K': '#060c18',
+        'W': '#ffffff',
+        'C': '#5ce1e6',
+        'c': '#06b6d4',
+        'O': '#ff8c24',
+        'o': '#e65100',
+        'Y': '#ffd83d',
+        'y': '#d97706',
+        'R': '#ff3b5c',
+        'r': '#b91c1c',
+        'D': '#6b0f1a',
+        'A': '#ff5722',
+        'G': '#4ade80',
+        'g': '#15803d',
+        'd': '#0f4c28',
+        'P': '#f472b6',
+        'p': '#be185d',
+        'B': '#a78bfa',
+        'b': '#5b21b6',
+        'S': '#cbd5e1',
+        's': '#64748b',
+        'T': '#d6a46d',
+        't': '#8f5f32',
+        'L': '#fb923c',
+        'l': '#9a3412'
+      };
+
+      function drawMatrix(matrix, cx, cy, px) {
+        const h = matrix.length;
+        const w = matrix[0].length;
+        const startX = Math.round(cx - (w * px) / 2);
+        const startY = Math.round(cy - (h * px) / 2);
+        for (let r = 0; r < h; r++) {
+          const row = matrix[r];
+          for (let c = 0; c < w; c++) {
+            const col = PALETTE[row[c]];
+            if (!col) continue;
+            ctx.fillStyle = col;
+            ctx.fillRect(startX + c * px, startY + r * px, px, px);
+          }
+        }
+      }
+
+      // Fierce Hunting Fish (24x28 fine pixel matrix) - Frame A (Chomp Open)
+      const HUNTER_OPEN = [
+        "...........KK...........",
+        "..........KRRK..........",
+        ".........KRYYRK.........",
+        "........KRAOOARK........",
+        ".......KAWWWWWAK........",
+        "......KAW.K.K.WAK.......",
+        ".....KRAWW...WWARK......",
+        "....KROOAWWWWWWAORK.....",
+        "...KRROOAAAAAAAOORRK....",
+        "..KDRROKYYOOYYKORRDK....",
+        "..KDRROKYYKKYYKORRDK....",
+        ".KDDROOAAAAAAAAOORDDK...",
+        ".KDDRAOODDDDDDOOARDDK...",
+        "KRRDRAOORRRRRROOARDRRK..",
+        "KRRDRAOOAOOOOOAOARDRRK..",
+        ".KKDRAOORRRRRROOARDKK...",
+        "..KDRAOODDDDDDOOARDK....",
+        "..KDRROAAAAAAAAORRDK....",
+        "...KRROOAAAAAAOORRK.....",
+        "...KDRROORRRRROORDK.....",
+        "....KDRROOOOOORRDK......",
+        ".....KDDROORRRDDK.......",
+        "......KKDRRRRKKK........",
+        ".......KRRDDRRK.........",
+        "......KRRO..ORRK........",
+        ".....KRRY....YRRK.......",
+        "....KRRK......KRRK......",
+        "....KKK........KKK......"
+      ];
+
+      // Fierce Hunting Fish (24x28 fine pixel matrix) - Frame B (Snap Closed)
+      const HUNTER_SNAP = [
+        "...........KK...........",
+        "..........KRRK..........",
+        ".........KRYYRK.........",
+        "........KRAOOARK........",
+        ".......KRROOORRK........",
+        "......KROAWWWAORK.......",
+        ".....KROAWWWWWWORK......",
+        "....KROOAAAAAAAORK......",
+        "...KRROOAAAAAAAOORRK....",
+        "..KDRROKYYOOYYKORRDK....",
+        "..KDRROKYYKKYYKORRDK....",
+        ".KDDROOAAAAAAAAOORDDK...",
+        ".KDDRAOODDDDDDOOARDDK...",
+        "KRRDRAOORRRRRROOARDRRK..",
+        "KRRDRAOOAOOOOOAOARDRRK..",
+        ".KKDRAOORRRRRROOARDKK...",
+        "..KDRAOODDDDDDOOARDK....",
+        "..KDRROAAAAAAAAORRDK....",
+        "...KRROOAAAAAAOORRK.....",
+        "...KDRROORRRRROORDK.....",
+        "....KDRROOOOOORRDK......",
+        ".....KDDROORRRDDK.......",
+        "......KKDRRRRKKK........",
+        ".......KRRDDRRK.........",
+        ".....KRRK....KRRK.......",
+        "....KRRY......YRRK......",
+        "....KRRK......KRRK......",
+        "....KKK........KKK......"
+      ];
+
+      // Agile Water Strider (14x14 fine pixel matrix) - 2 leg stride frames
+      const STRIDER_A = [
+        "K....K..K....K",
+        ".K...K..K...K.",
+        "..K..KOOK..K..",
+        "...KKOYYOKK...",
+        "..KK.KOOK.KK..",
+        ".K...KooK...K.",
+        "K...KOYYOK...K",
+        "....KOOOOK....",
+        "...K.KooK.K...",
+        "..K..KooK..K..",
+        ".K...KooK...K.",
+        "K.....KK.....K",
+        "..............",
+        ".............."
+      ];
+
+      const STRIDER_B = [
+        "..............",
+        ".K...K..K...K.",
+        "..K..KOOK..K..",
+        "...KKOYYOKK...",
+        ".K.K.KOOK.K.K.",
+        "K...KKooKK...K",
+        "....KOYYOK....",
+        "...KKOOOOKK...",
+        "..K..KooK..K..",
+        ".K...KooK...K.",
+        "K....KooK....K",
+        "......KK......",
+        "..............",
+        ".............."
+      ];
+
+      // Static Coral / Rock / Ribbed Shell / Barnacle
+      const CORAL_SPRITE = [
+        "..KP...PK..",
+        ".KPPK.KPPK.",
+        "..KPK.KPK..",
+        "K.KPPKPPK.K",
+        "KP.KPPPK.PK",
+        ".KP.KPK.PK.",
+        "..KPPPPPK..",
+        "...KpppK...",
+        "..KtttttK..",
+        ".KTTTTTTTK."
+      ];
+
+      const SHELL_SPRITE = [
+        "...KKKKK...",
+        ".KKSSSSSKK.",
+        "KSSWSSSWSSK",
+        "KssSsssSssK",
+        "KBSSBBBSSBK",
+        "KbbSbbbSbbK",
+        ".KKsssssKK.",
+        "...KKKKK..."
+      ];
+
+      const SNAIL_RIGHT = [
+        "..KKKKK...K.",
+        ".KTTTTTK.KYK",
+        "KTtTTtTTKKYK",
+        "KTTtttTTKYYK",
+        "KTtTTtTTKYYK",
+        ".KTTTTTKYYK.",
+        "KYYYYYYYYYK.",
+        ".KKKKKKKKK.."
+      ];
+
+      const FROG_CROUCH = [
+        ".KK....KK.",
+        "KGGK..KGGK",
+        "KWKGGGGKWK",
+        ".KGGGGGGK.",
+        "KggGGGGggK",
+        "KgGGggGGgK",
+        "KddKKKKddK",
+        ".KK....KK."
+      ];
+
+      const SMALL_FISH = [
+        "....KKKKKK...",
+        "..KKBBBBBBKK.",
+        "KKBBbWWWWBBBK",
+        "KBBBbbKWWBBBK",
+        "KBBBBBBBBBBBK",
+        ".KKbbbbbbbbK.",
+        "...KKKKKKKK.."
+      ];
+
+      const PRAWN_SPRITE = [
+        "K..KK..K..",
+        ".KKLLKK...",
+        "KLLllLLK..",
+        ".KLOOLLK..",
+        "..KLLllLK.",
+        "...KLLKK..",
+        "..KLLK....",
+        ".KllK....."
+      ];
+
+      function flipHorizontal(matrix) {
+        return matrix.map(r => r.split('').reverse().join(''));
+      }
+      const SNAIL_LEFT = flipHorizontal(SNAIL_RIGHT);
+      const SMALL_FISH_RIGHT = flipHorizontal(SMALL_FISH);
+
+      // =========================================================================
+      // 4. GAME STATE
+      // =========================================================================
+      const BEST_KEY = 'water_strider_rapid_rush_best_v2';
+      let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0;
+
+      const state = {
+        mode: 'title', // 'title' | 'playing' | 'gameover'
+        score: 0,
+        scoreFloat: 0,
+        elapsed: 0,
+        hearts: 3,
+        invulnTimer: 0,
+        slowTimer: 0,
+        combo: 1,
+        maxCombo: 1,
+        comboTimer: 0,
+        comboDuration: 3.1,
+        boostEnergy: 100,
+        boostCooldown: false,
+        boosting: false,
+        spawnTimer: 0.4,
+        hitstop: 0,
+        waterOffset: 0,
+        player: {
+          x: 180,
+          targetX: 180,
+          y: 450,
+          vx: 0
+        },
+        hunter: {
+          x: 180,
+          y: 565,
+          lunge: 0
+        },
+        obstacles: [],
+        ripples: [],
+        popups: [],
+        specks: [],
+        wakes: []
+      };
+
+      const input = {
+        pointerActive: false,
+        pointerId: null,
+        startY: 0,
+        pushUp: false,
+        keyLeft: false,
+        keyRight: false,
+        keyBoost: false
+      };
+
+      function initSpecks() {
+        state.specks = [];
+        for (let i = 0; i < 42; i++) {
+          state.specks.push({
+            x: Math.random() * viewW,
+            y: Math.random() * viewH,
+            w: 4 + Math.random() * 8,
+            speed: 0.6 + Math.random() * 0.9,
+            alpha: 0.25 + Math.random() * 0.45
+          });
+        }
+      }
+
+      // =========================================================================
+      // 5. HUD RENDERING
+      // =========================================================================
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${m}:${String(r).padStart(2, '0')}`;
+      }
+
+      function renderHearts() {
+        const row = document.getElementById('heartsRow');
+        if (!row) return;
+        let html = '';
+        for (let i = 0; i < 3; i++) {
+          const full = i < state.hearts;
+          const fill = full ? '#ff3b5c' : '#1e293b';
+          const hi = full ? '#ff8fa3' : '#334155';
+          html += `<svg class="heart-icon" viewBox="0 0 12 11" shape-rendering="crispEdges">
+            <path d="M2 1h2v1h1v1h2V2h1V1h2v1h1v3h-1v2H9v1H8v1H7v1H5V9H4V8H3V7H2V5H1V2h1V1z" fill="${fill}" stroke="#020813" stroke-width="1"/>
+            <rect x="2" y="2" width="2" height="1" fill="${hi}"/>
+          </svg>`;
+        }
+        row.innerHTML = html;
+      }
+
+      function updateHud() {
+        const sc = document.getElementById('hudScore');
+        const tm = document.getElementById('hudTime');
+        const ct = document.getElementById('comboTag');
+        const cf = document.getElementById('comboFill');
+        const bf = document.getElementById('boostFill');
+
+        if (sc) sc.textContent = String(state.score).padStart(5, '0');
+        if (tm) tm.textContent = formatTime(state.elapsed);
+        if (ct) ct.textContent = `X${state.combo}`;
+        if (cf) {
+          const pct = state.combo > 1 ? Math.max(0, (state.comboTimer / state.comboDuration) * 100) : 0;
+          cf.style.width = `${pct}%`;
+        }
+        if (bf) {
+          bf.style.width = `${Math.max(0, Math.min(100, state.boostEnergy))}%`;
+          if (state.boostCooldown) bf.classList.add('cooldown');
+          else bf.classList.remove('cooldown');
+        }
+      }
+
+      // =========================================================================
+      // 6. DENSE, FAIR MULTI-OBSTACLE SPAWNER
+      // =========================================================================
+      function spawnObstacle(type, x, y, vx = 0, extra = {}) {
+        const sizes = {
+          coral: { r: 16, px: 3 },
+          shell: { r: 15, px: 3 },
+          snail: { r: 15, px: 3 },
+          frog: { r: 14, px: 3 },
+          fish: { r: 14, px: 3 },
+          prawn: { r: 13, px: 3 }
+        };
+        const cfg = sizes[type] || { r: 14, px: 3 };
+        state.obstacles.push({
+          type,
+          x,
+          y,
+          vx,
+          r: cfg.r,
+          px: cfg.px,
+          dodged: false,
+          hit: false,
+          dir: extra.dir || (Math.random() < 0.5 ? -1 : 1),
+          jumpTimer: extra.jumpTimer ?? 0.6,
+          crouch: false
+        });
+      }
+
+      function spawnWave() {
+        const margin = 34;
+        const usableW = Math.max(200, viewW - margin * 2);
+        const gapWidth = 86; // Guaranteed passable gap wider than Water Strider
+        const gapCenter = margin + gapWidth * 0.5 + Math.random() * Math.max(40, usableW - gapWidth);
+        const pattern = Math.random();
+
+        if (pattern < 0.28) {
+          // Staggered dual corals/shells with guaranteed gap
+          const leftX = Math.max(margin, gapCenter - gapWidth * 0.72);
+          const rightX = Math.min(viewW - margin, gapCenter + gapWidth * 0.72);
+          if (gapCenter - leftX > 48) spawnObstacle(Math.random() < 0.5 ? 'coral' : 'shell', leftX, -28);
+          if (rightX - gapCenter > 48) spawnObstacle(Math.random() < 0.5 ? 'shell' : 'coral', rightX, -52);
+        } else if (pattern < 0.54) {
+          // Horizontally patrolling Snail (left/right only) + flank anchor
+          const sx = margin + Math.random() * usableW;
+          const sDir = Math.random() < 0.5 ? -1 : 1;
+          spawnObstacle('snail', sx, -30, sDir * (72 + Math.random() * 42), { dir: sDir });
+          const otherX = sx < viewW * 0.5 ? Math.min(viewW - margin, sx + 125) : Math.max(margin, sx - 125);
+          spawnObstacle('coral', otherX, -75);
+        } else if (pattern < 0.78) {
+          // Telegraph leaping Frog + darting small fish/prawn
+          const fx = Math.max(margin, Math.min(viewW - margin, gapCenter + (Math.random() < 0.5 ? -72 : 72)));
+          spawnObstacle('frog', fx, -30, 0, { jumpTimer: 0.45 + Math.random() * 0.5 });
+          const fromLeft = Math.random() < 0.5;
+          spawnObstacle(Math.random() < 0.5 ? 'fish' : 'prawn', fromLeft ? -20 : viewW + 20, -10, fromLeft ? 105 : -105, { dir: fromLeft ? 1 : -1 });
+        } else {
+          // Dense triple slalom cluster
+          const step = usableW / 3;
+          for (let i = 0; i < 3; i++) {
+            const cx = margin + step * i + step * 0.5;
+            if (Math.abs(cx - gapCenter) < 42) continue;
+            const kind = ['coral', 'shell', 'snail'][i % 3];
+            const vx = kind === 'snail' ? (i % 2 === 0 ? 75 : -75) : 0;
+            spawnObstacle(kind, cx, -26 - i * 32, vx);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 7. START / RESET / GAME OVER
+      // =========================================================================
+      let lastStartTrigger = 0;
+
+      function startGame() {
+        const now = Date.now();
+        if (now - lastStartTrigger < 250) return;
+        lastStartTrigger = now;
+
+        try {
+          resizeCanvas();
+          sfx.init();
+          state.mode = 'playing';
+          state.score = 0;
+          state.scoreFloat = 0;
+          state.elapsed = 0;
+          state.hearts = 3;
+          state.invulnTimer = 0;
+          state.slowTimer = 0;
+          state.combo = 1;
+          state.maxCombo = 1;
+          state.comboTimer = 0;
+          state.boostEnergy = 100;
+          state.boostCooldown = false;
+          state.boosting = false;
+          state.obstacles = [];
+          state.ripples = [];
+          state.popups = [];
+          state.wakes = [];
+          state.spawnTimer = 0.25;
+          state.hitstop = 0;
+
+          state.player.x = viewW * 0.5;
+          state.player.targetX = viewW * 0.5;
+          state.player.y = viewH * 0.72;
+          state.hunter.x = viewW * 0.5;
+          state.hunter.y = state.player.y + 115;
+          state.hunter.lunge = 0;
+
+          const titleEl = document.getElementById('titleOverlay');
+          if (titleEl) {
+            titleEl.classList.add('hidden');
+            titleEl.style.display = 'none';
+            titleEl.style.pointerEvents = 'none';
+          }
+          const goEl = document.getElementById('gameOverOverlay');
+          if (goEl) {
+            goEl.classList.add('hidden');
+            goEl.style.display = 'none';
+            goEl.style.pointerEvents = 'none';
+          }
+
+          renderHearts();
+          updateHud();
+          sfx.startBlip();
+          sfx.startBgm();
+        } catch (err) {
+          console.error('startGame error:', err);
+        }
+      }
+
+      window.startGame = startGame;
+
+      function triggerGameOver() {
+        state.mode = 'gameover';
+        sfx.gameOver();
+        if (state.score > bestScore) {
+          bestScore = state.score;
+          try { localStorage.setItem(BEST_KEY, String(bestScore)); } catch (_) {}
+        }
+        const gs = document.getElementById('goScore');
+        const gb = document.getElementById('goBest');
+        const gt = document.getElementById('goTime');
+        const gc = document.getElementById('goCombo');
+        if (gs) gs.textContent = String(state.score).padStart(5, '0');
+        if (gb) gb.textContent = String(bestScore).padStart(5, '0');
+        if (gt) gt.textContent = formatTime(state.elapsed);
+        if (gc) gc.textContent = `X${state.maxCombo}`;
+
+        const goEl = document.getElementById('gameOverOverlay');
+        if (goEl) {
+          goEl.classList.remove('hidden');
+          goEl.style.display = 'flex';
+          goEl.style.pointerEvents = 'auto';
+        }
+      }
+
+      // =========================================================================
+      // 8. UPDATE LOOP
+      // =========================================================================
+      function update(dt) {
+        if (state.hitstop > 0) {
+          state.hitstop -= dt;
+          return;
+        }
+
+        // Ambient water animation even on title screen
+        const baseSpeed = 195 + Math.min(state.elapsed * 3.8, 165);
+        if (state.mode !== 'playing') {
+          state.waterOffset = (state.waterOffset + 90 * dt) % 48;
+          for (const s of state.specks) {
+            s.y += 95 * s.speed * dt;
+            if (s.y > viewH + 10) {
+              s.y = -10;
+              s.x = Math.random() * viewW;
+            }
+          }
+          return;
+        }
+
+        state.elapsed += dt;
+        if (state.invulnTimer > 0) state.invulnTimer -= dt;
+        if (state.slowTimer > 0) state.slowTimer -= dt;
+
+        // Boost energy & refill cooldown
+        const wantBoost = (input.pushUp || input.keyBoost) && !state.boostCooldown;
+        if (wantBoost && state.boostEnergy > 0) {
+          if (!state.boosting) {
+            sfx.boost();
+          }
+          state.boosting = true;
+          state.boostEnergy -= 44 * dt;
+          if (state.boostEnergy <= 0) {
+            state.boostEnergy = 0;
+            state.boostCooldown = true;
+            state.boosting = false;
+          }
+        } else {
+          state.boosting = false;
+          const refillRate = state.boostCooldown ? 22 : 16;
+          state.boostEnergy = Math.min(100, state.boostEnergy + refillRate * dt);
+          if (state.boostCooldown && state.boostEnergy >= 100) {
+            state.boostCooldown = false;
+          }
+        }
+
+        const speedMult = state.boosting ? 1.65 : (state.slowTimer > 0 ? 0.65 : 1.0);
+        const scrollSpeed = baseSpeed * speedMult;
+        state.waterOffset = (state.waterOffset + scrollSpeed * dt) % 48;
+
+        // Score accumulation scaled by Xn dodge combo
+        state.scoreFloat += (10 * state.combo * speedMult) * dt;
+        state.score = Math.floor(state.scoreFloat);
+
+        // Dodge combo timer decay
+        if (state.combo > 1) {
+          state.comboTimer -= dt;
+          if (state.comboTimer <= 0) {
+            state.combo = 1;
+            state.comboTimer = 0;
+          }
+        }
+
+        // Continuous free-plot steering
+        const steerSpeed = 340;
+        if (input.keyLeft) state.player.targetX -= steerSpeed * dt;
+        if (input.keyRight) state.player.targetX += steerSpeed * dt;
+        state.player.targetX = Math.max(24, Math.min(viewW - 24, state.player.targetX));
+        const dx = state.player.targetX - state.player.x;
+        state.player.x += dx * Math.min(1, dt * 15);
+        state.player.y = viewH * 0.72;
+
+        // Water wake trails
+        if (Math.random() < (state.boosting ? 0.95 : 0.45)) {
+          state.wakes.push({
+            x: state.player.x + (Math.random() - 0.5) * 14,
+            y: state.player.y + 18,
+            len: state.boosting ? 18 : 10,
+            life: 0.42
+          });
+        }
+        for (let i = state.wakes.length - 1; i >= 0; i--) {
+          const w = state.wakes[i];
+          w.y += scrollSpeed * 0.92 * dt;
+          w.life -= dt;
+          if (w.life <= 0) state.wakes.splice(i, 1);
+        }
+
+        // Water specks
+        for (const s of state.specks) {
+          s.y += scrollSpeed * s.speed * dt;
+          if (s.y > viewH + 10) {
+            s.y = -10;
+            s.x = Math.random() * viewW;
+          }
+        }
+
+        // Spawn dense obstacle waves
+        state.spawnTimer -= dt * (state.boosting ? 1.25 : 1.0);
+        if (state.spawnTimer <= 0) {
+          spawnWave();
+          const minGap = 0.34;
+          const maxGap = Math.max(0.46, 0.78 - state.elapsed * 0.004);
+          state.spawnTimer = minGap + Math.random() * (maxGap - minGap);
+        }
+
+        // Update Obstacles, Collisions & Near-Miss Dodge Chains
+        for (let i = state.obstacles.length - 1; i >= 0; i--) {
+          const ob = state.obstacles[i];
+          ob.y += scrollSpeed * dt;
+
+          if (ob.type === 'snail') {
+            ob.x += ob.vx * dt;
+            if (ob.x < 24) { ob.x = 24; ob.vx = Math.abs(ob.vx); ob.dir = 1; }
+            if (ob.x > viewW - 24) { ob.x = viewW - 24; ob.vx = -Math.abs(ob.vx); ob.dir = -1; }
+          } else if (ob.type === 'fish' || ob.type === 'prawn') {
+            ob.x += ob.vx * dt;
+          } else if (ob.type === 'frog') {
+            ob.jumpTimer -= dt;
+            ob.crouch = ob.jumpTimer < 0.25 && ob.jumpTimer > 0;
+            if (ob.jumpTimer <= 0) {
+              ob.y += 42;
+              ob.jumpTimer = 1.2;
+              state.ripples.push({ x: ob.x, y: ob.y, r: 8, maxR: 32, color: '#4ade80', life: 0.4 });
+            }
+          }
+
+          const dist = Math.hypot(ob.x - state.player.x, ob.y - state.player.y);
+          const hitDist = ob.r + 12;
+
+          // Collision check
+          if (!ob.hit && state.invulnTimer <= 0 && dist < hitDist) {
+            ob.hit = true;
+            state.hearts -= 1;
+            state.combo = 1;
+            state.comboTimer = 0;
+            state.slowTimer = 1.1;
+            state.invulnTimer = 1.35;
+            state.hunter.lunge = 1.0;
+            sfx.hit();
+            renderHearts();
+            state.ripples.push({ x: state.player.x, y: state.player.y, r: 10, maxR: 52, color: '#ff3b5c', life: 0.5 });
+
+            if (state.hearts <= 0) {
+              state.hunter.y = state.player.y + 18;
+              triggerGameOver();
+              return;
+            }
+          }
+
+          // Near-miss close-call dodge check (X2 -> X3 -> Xn)
+          const nearMissR = ob.r + 48;
+          if (!ob.dodged && !ob.hit && ob.y > state.player.y + 6 && dist < nearMissR) {
+            ob.dodged = true;
+            state.combo = state.combo >= 1 ? state.combo + 1 : 2;
+            if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+            state.comboTimer = state.comboDuration;
+            state.scoreFloat += 25 * state.combo;
+            state.hitstop = 0.025;
+            sfx.dodge(state.combo);
+            state.ripples.push({ x: state.player.x, y: state.player.y, r: 12, maxR: 48, color: '#5ce1e6', life: 0.42 });
+            state.popups.push({
+              x: state.player.x,
+              y: state.player.y - 24,
+              text: `X${state.combo}!`,
+              life: 0.72
+            });
+          }
+
+          if (ob.y > viewH + 70 || ob.x < -80 || ob.x > viewW + 80) {
+            state.obstacles.splice(i, 1);
+          }
+        }
+
+        // Update Hunter Fish AI (closes in with hearts lost or high combo)
+        const desiredGap = state.hearts === 3 ? 118 : (state.hearts === 2 ? 78 : 54);
+        const comboPull = Math.min(26, (state.combo - 1) * 4);
+        const targetHunterY = state.player.y + desiredGap - comboPull + (state.boosting ? 26 : 0) - state.hunter.lunge * 24;
+        if (state.hearts === 1 && targetHunterY - state.player.y < 62) {
+          sfx.lunge();
+        }
+        state.hunter.x += (state.player.x - state.hunter.x) * Math.min(1, dt * 6.5);
+        state.hunter.y += (targetHunterY - state.hunter.y) * Math.min(1, dt * 5.0);
+        state.hunter.lunge = Math.max(0, state.hunter.lunge - dt * 1.4);
+
+        // Update ripples & popups
+        for (let i = state.ripples.length - 1; i >= 0; i--) {
+          const rp = state.ripples[i];
+          rp.r += (rp.maxR - rp.r) * dt * 9;
+          rp.life -= dt;
+          if (rp.life <= 0) state.ripples.splice(i, 1);
+        }
+        for (let i = state.popups.length - 1; i >= 0; i--) {
+          const pp = state.popups[i];
+          pp.y -= 36 * dt;
+          pp.life -= dt;
+          if (pp.life <= 0) state.popups.splice(i, 1);
+        }
+
+        updateHud();
+      }
+
+      // =========================================================================
+      // 9. RENDER LOOP
+      // =========================================================================
+      function render(now) {
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, '#07172e');
+        grad.addColorStop(0.5, '#0a1d3a');
+        grad.addColorStop(1, '#0d2b52');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        // Scrolling surface streaks
+        ctx.fillStyle = 'rgba(92, 225, 230, 0.28)';
+        for (const s of state.specks) {
+          ctx.globalAlpha = s.alpha;
+          ctx.fillRect(Math.round(s.x), Math.round(s.y), Math.round(s.w), 3);
+        }
+        ctx.globalAlpha = 1;
+
+        // Ripples
+        for (const rp of state.ripples) {
+          ctx.save();
+          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = Math.max(0, rp.life * 2);
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Player wake lines
+        for (const w of state.wakes) {
+          ctx.fillStyle = state.boosting ? '#ffd83d' : '#5ce1e6';
+          ctx.globalAlpha = Math.max(0, w.life * 2);
+          ctx.fillRect(Math.round(w.x - 1), Math.round(w.y), 3, Math.round(w.len));
+        }
+        ctx.globalAlpha = 1;
+
+        // Obstacles
+        for (const ob of state.obstacles) {
+          if (ob.type === 'coral') {
+            drawMatrix(CORAL_SPRITE, ob.x, ob.y, ob.px);
+          } else if (ob.type === 'shell') {
+            drawMatrix(SHELL_SPRITE, ob.x, ob.y, ob.px);
+          } else if (ob.type === 'snail') {
+            // Subtle left/right ripple trail
+            ctx.fillStyle = 'rgba(92, 225, 230, 0.35)';
+            ctx.fillRect(Math.round(ob.x - ob.dir * 22), Math.round(ob.y + 8), 8, 2);
+            drawMatrix(ob.dir > 0 ? SNAIL_RIGHT : SNAIL_LEFT, ob.x, ob.y, ob.px);
+          } else if (ob.type === 'frog') {
+            drawMatrix(FROG_CROUCH, ob.x, ob.y + (ob.crouch ? 3 : 0), ob.px);
+          } else if (ob.type === 'fish') {
+            drawMatrix(ob.vx >= 0 ? SMALL_FISH_RIGHT : SMALL_FISH, ob.x, ob.y, ob.px);
+          } else if (ob.type === 'prawn') {
+            drawMatrix(PRAWN_SPRITE, ob.x, ob.y, ob.px);
+          }
+        }
+
+        // Player Water Strider
+        const blinkSkip = state.invulnTimer > 0 && Math.floor(now / 80) % 2 === 0;
+        if (!blinkSkip) {
+          const strideFrame = Math.floor(now / (state.boosting ? 75 : 130)) % 2 === 0 ? STRIDER_A : STRIDER_B;
+          const px = state.mode === 'title' ? viewW * 0.5 : state.player.x;
+          const py = state.mode === 'title' ? viewH * 0.78 : state.player.y;
+          drawMatrix(strideFrame, px, py, 3);
+        }
+
+        // Fierce Hunting Fish (24x28 fine pixel matrix)
+        const hunterClose = state.hearts <= 2 || state.hunter.lunge > 0.2;
+        if (hunterClose && state.mode === 'playing') {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 59, 92, 0.55)';
+          ctx.lineWidth = 2;
+          const pulseR = 36 + Math.sin(now * 0.015) * 8;
+          ctx.beginPath();
+          ctx.arc(state.hunter.x, state.hunter.y, pulseR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const hunterFrame = Math.floor(now / 190) % 2 === 0 ? HUNTER_OPEN : HUNTER_SNAP;
+        const hx = state.mode === 'title' ? viewW * 0.5 : state.hunter.x;
+        const hy = state.mode === 'title' ? viewH * 0.90 : state.hunter.y;
+        drawMatrix(hunterFrame, hx, hy, 2.5);
+
+        // Dodge combo popups
+        ctx.save();
+        ctx.font = "900 15px 'Courier New', monospace";
+        ctx.textAlign = 'center';
+        for (const pp of state.popups) {
+          ctx.globalAlpha = Math.max(0, pp.life * 1.4);
+          ctx.fillStyle = '#020813';
+          ctx.fillText(pp.text, pp.x + 2, pp.y + 2);
+          ctx.fillStyle = '#ffd83d';
+          ctx.fillText(pp.text, pp.x, pp.y);
+        }
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 10. CONTROLS & RELIABLE MOBILE WEBVIEW BINDINGS
+      // =========================================================================
+      canvas.addEventListener('pointerdown', (e) => {
+        sfx.init();
+        if (state.mode !== 'playing') return;
+        input.pointerActive = true;
+        input.pointerId = e.pointerId;
+        input.startY = e.clientY;
+        state.player.targetX = e.clientX;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!input.pointerActive || state.mode !== 'playing') return;
+        state.player.targetX = e.clientX;
+        input.pushUp = (input.startY - e.clientY) > 22;
+      });
+
+      function endPointer() {
+        input.pointerActive = false;
+        input.pointerId = null;
+        input.pushUp = false;
+      }
+      window.addEventListener('pointerup', endPointer);
+      window.addEventListener('pointercancel', endPointer);
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.keyLeft = true;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.keyRight = true;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+          input.keyBoost = true;
+          if (state.mode !== 'playing') startGame();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'ArrowLeft' || e.code === 'KeyA') input.keyLeft = false;
+        if (e.code === 'ArrowRight' || e.code === 'KeyD') input.keyRight = false;
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') input.keyBoost = false;
+      });
+
+      function bindStartButton(id) {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        const handler = (e) => {
+          if (e) {
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            if (typeof e.stopPropagation === 'function') e.stopPropagation();
+          }
+          startGame();
+        };
+        btn.addEventListener('click', handler, { passive: false });
+        btn.addEventListener('pointerdown', handler, { passive: false });
+        btn.addEventListener('touchend', handler, { passive: false });
+      }
+      bindStartButton('btnPlay');
+      bindStartButton('btnRestart');
+
+      // =========================================================================
+      // 11. MAIN LOOP & STARTUP
+      // =========================================================================
+      let lastTs = performance.now();
+      function loop(now) {
+        const dt = Math.min((now - lastTs) / 1000, 0.045);
+        lastTs = now;
+        update(dt);
+        render(now);
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        state.player.y = viewH * 0.72;
+      });
+      window.addEventListener('orientationchange', () => setTimeout(resizeCanvas, 120));
+
+      try {
+        resizeCanvas();
+        initSpecks();
+        renderHearts();
+        updateHud();
+        const audioBtn = document.getElementById('btnAudio');
+        if (audioBtn) audioBtn.textContent = sfx.enabled ? '🔊' : '🔇';
+        render(performance.now());
+      } catch (err) {
+        console.error('Init error:', err);
+      }
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
